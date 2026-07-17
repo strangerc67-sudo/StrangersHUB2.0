@@ -1,0 +1,337 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
+local HttpService = game:GetService("HttpService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local rootPart = character:WaitForChild("HumanoidRootPart")
+local humanoid = character:WaitForChild("Humanoid")
+
+player.CharacterAdded:Connect(function(char)
+    character = char
+    rootPart = char:WaitForChild("HumanoidRootPart")
+    humanoid = char:WaitForChild("Humanoid")
+end)
+
+-- SPEZIFIKATIONEN & STATS
+local flySpeed = 50
+local flying = false
+local noclip = false
+
+----------------------------------------------------------------
+-- UI ERSTELLUNG (Sakura / Anime Blossom Style)
+----------------------------------------------------------------
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "StrangersCodesGui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = player:WaitForChild("PlayerGui")
+
+-- Hauptfenster
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 350, 0, 280)
+MainFrame.Position = UDim2.new(0.5, -175, 0.5, -140)
+MainFrame.BackgroundColor3 = Color3.fromRGB(255, 240, 245) -- Soft Sakura Pink
+MainFrame.BorderSizePixel = 0
+MainFrame.ClipsDescendants = true
+MainFrame.Visible = false
+MainFrame.Parent = ScreenGui
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(0, 15)
+UICorner.Parent = MainFrame
+
+local UIStroke = Instance.new("UIStroke")
+UIStroke.Color = Color3.fromRGB(255, 182, 193) -- Light Pink Border
+UIStroke.Thickness = 2
+UIStroke.Parent = MainFrame
+
+-- Titel-Leiste
+local Title = Instance.new("TextLabel")
+Title.Name = "Title"
+Title.Size = UDim2.new(1, 0, 0, 45)
+Title.BackgroundColor3 = Color3.fromRGB(255, 192, 203) -- Deeper Blossom Pink
+Title.Text = "🌸 StrangersCodesSkripts 🌸"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.Font = Enum.Font.FredokaOne
+Title.TextSize = 18
+Title.Parent = MainFrame
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 15)
+TitleCorner.Parent = Title
+
+-- Container für die Buttons
+local ButtonContainer = Instance.new("Frame")
+ButtonContainer.Size = UDim2.new(1, -30, 1, -65)
+ButtonContainer.Position = UDim2.new(0, 15, 0, 55)
+ButtonContainer.BackgroundTransparency = 1
+ButtonContainer.Parent = MainFrame
+
+local UIListLayout = Instance.new("UIListLayout")
+UIListLayout.Spacing = UDim.new(0, 10)
+UIListLayout.Padding = UDim.new(0, 5)
+UIListLayout.Parent = ButtonContainer
+
+-- Hilfsfunktion für stylische Buttons
+local function createAnimeButton(name, text)
+    local btn = Instance.new("TextButton")
+    btn.Name = name
+    btn.Size = UDim2.new(1, 0, 0, 45)
+    btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    btn.Text = text
+    btn.Font = Enum.Font.GothamBold
+    btn.TextSize = 14
+    btn.TextColor3 = Color3.fromRGB(180, 105, 120) -- Elegant Darker Pink/Brown
+    btn.AutoButtonColor = false
+    
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 10)
+    corner.Parent = btn
+    
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = Color3.fromRGB(255, 218, 224)
+    stroke.Thickness = 1.5
+    stroke.Parent = btn
+    
+    -- Hover Animationen
+    btn.MouseEnter:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(255, 228, 235)}):Play()
+    end)
+    btn.MouseLeave:Connect(function()
+        TweenService:Create(btn, TweenInfo.new(0.2), {BackgroundColor3 = Color3.fromRGB(255, 255, 255)}):Play()
+    end)
+    
+    btn.Parent = ButtonContainer
+    return btn
+end
+
+local FlyBtn = createAnimeButton("FlyBtn", "Fliegen: AUS")
+local NoclipBtn = createAnimeButton("NoclipBtn", "Noclip: AUS")
+local ServerHopBtn = createAnimeButton("ServerHopBtn", "✨ Server Hop ✨")
+
+-- Toggle-Button (Der Knopf unten/oben am Bildschirm, um die UI zu öffnen)
+local ToggleBtn = Instance.new("TextButton")
+ToggleBtn.Name = "ToggleUI"
+ToggleBtn.Size = UDim2.new(0, 160, 0, 40)
+ToggleBtn.Position = UDim2.new(0.5, -80, 0, 10) -- Ganz oben in der Mitte
+ToggleBtn.BackgroundColor3 = Color3.fromRGB(255, 192, 203)
+ToggleBtn.Text = "🌸 Open Menu 🌸"
+ToggleBtn.Font = Enum.Font.FredokaOne
+ToggleBtn.TextSize = 14
+ToggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+ToggleBtn.Parent = ScreenGui
+
+local ToggleCorner = Instance.new("UICorner")
+ToggleCorner.CornerRadius = UDim.new(0, 12)
+ToggleCorner.Parent = ToggleBtn
+
+----------------------------------------------------------------
+-- SAKURA BLÜTENBLÄTTER ANIMATION
+----------------------------------------------------------------
+
+local function spawnSakuraPetal()
+    local petal = Instance.new("Frame")
+    petal.Name = "SakuraPetal"
+    
+    -- Zufällige Größe und Startposition X oben im Frame
+    local size = math.random(6, 12)
+    petal.Size = UDim2.new(0, size, 0, size * 0.7)
+    petal.Position = UDim2.new(math.random(), 0, -0.05, 0)
+    
+    -- Sakura Farben (Abstufungen von Rosa)
+    local colors = {
+        Color3.fromRGB(255, 182, 193),
+        Color3.fromRGB(255, 192, 203),
+        Color3.fromRGB(255, 228, 225),
+        Color3.fromRGB(255, 105, 180)
+    }
+    petal.BackgroundColor3 = colors[math.random(1, #colors)]
+    petal.BackgroundTransparency = math.random(1, 4) / 10
+    petal.BorderSizePixel = 0
+    petal.Parent = MainFrame
+    
+    -- Abrundung für Blütenblatt-Form
+    local pCorner = Instance.new("UICorner")
+    pCorner.CornerRadius = UDim.new(0.5, 0)
+    pCorner.Parent = petal
+    
+    -- Animation: Herabfallen und Drehen
+    local duration = math.random(25, 45) / 10
+    local targetX = petal.Position.X.Scale + (math.random(-20, 20) / 100)
+    
+    local tweenInfo = TweenInfo.new(duration, Enum.EasingStyle.Linear, Enum.EasingDirection.In)
+    local tween = TweenService:Create(petal, tweenInfo, {
+        Position = UDim2.new(targetX, 0, 1.05, 0),
+        Rotation = math.random(180, 360)
+    })
+    
+    tween:Play()
+    tween.Completed:Connect(function()
+        petal:Destroy()
+    end)
+end
+
+-- Funktion, die den Blütensturm startet
+local function startSakuraStorm()
+    task.spawn(function()
+        for i = 1, 25 do -- Anzahl der Blätter beim Öffnen
+            if not MainFrame.Visible then break end
+            spawnSakuraPetal()
+            task.wait(0.08)
+        end
+    end)
+end
+
+----------------------------------------------------------------
+-- FUNKTIONALITÄTEN (Logic)
+----------------------------------------------------------------
+
+-- 1. Noclip
+RunService.Stepped:Connect(function()
+    if noclip and character then
+        for _, part in pairs(character:GetChildren()) do
+            if part:IsA("BasePart") then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
+
+local function toggleNoclip()
+    noclip = not noclip
+    if noclip then
+        NoclipBtn.Text = "Noclip: AN"
+        NoclipBtn.TextColor3 = Color3.fromRGB(46, 139, 87) -- Soft Grün
+    else
+        NoclipBtn.Text = "Noclip: AUS"
+        NoclipBtn.TextColor3 = Color3.fromRGB(180, 105, 120)
+    end
+end
+NoclipBtn.MouseButton1Click:Connect(toggleNoclip)
+
+-- 2. Fly
+local function toggleFly()
+    flying = not flying
+    if flying then
+        FlyBtn.Text = "Fliegen: AN"
+        FlyBtn.TextColor3 = Color3.fromRGB(46, 139, 87)
+        humanoid.PlatformStand = true
+        
+        local bv = Instance.new("BodyVelocity")
+        bv.Name = "FlyVelocity"
+        bv.Velocity = Vector3.new(0, 0, 0)
+        bv.MaxForce = Vector3.new(100000, 100000, 100000)
+        bv.Parent = rootPart
+        
+        task.spawn(function()
+            local camera = workspace.CurrentCamera
+            while flying do
+                RunService.RenderStepped:Wait()
+                local moveDirection = humanoid.MoveDirection
+                if moveDirection.Magnitude > 0 then
+                    bv.Velocity = camera.CFrame:VectorToWorldSpace(Vector3.new(moveDirection.X, 0, moveDirection.Z)) * flySpeed
+                else
+                    bv.Velocity = Vector3.new(0, 0, 0)
+                end
+                
+                if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                    bv.Velocity = bv.Velocity + Vector3.new(0, flySpeed, 0)
+                end
+            end
+        end)
+    else
+        FlyBtn.Text = "Fliegen: AUS"
+        FlyBtn.TextColor3 = Color3.fromRGB(180, 105, 120)
+        humanoid.PlatformStand = false
+        if rootPart:FindFirstChild("FlyVelocity") then
+            rootPart.FlyVelocity:Destroy()
+        end
+    end
+end
+FlyBtn.MouseButton1Click:Connect(toggleFly)
+
+-- 3. Server Hop
+local function serverHop()
+    ServerHopBtn.Text = "Suche Server..."
+    local placeId = game.PlaceId
+    local success, result = pcall(function()
+        local servers = HttpService:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. placeId .. "/servers/Public?sortOrder=Asc&limit=100"))
+        for _, server in pairs(servers.data) do
+            if server.playing < server.maxPlayers and server.id ~= game.JobId then
+                TeleportService:TeleportToPlaceInstance(placeId, server.id, player)
+                break
+            end
+        end
+    end)
+    if not success then
+        ServerHopBtn.Text = "Fehlgeschlagen!"
+        task.wait(2)
+        ServerHopBtn.Text = "✨ Server Hop ✨"
+    end
+end
+ServerHopBtn.MouseButton1Click:Connect(serverHop)
+
+----------------------------------------------------------------
+-- UI TOGGLE & ANIMATION
+----------------------------------------------------------------
+
+local function toggleUI()
+    if MainFrame.Visible then
+        -- Schließen-Animation (wird kleiner und blendet aus)
+        MainFrame:TweenSize(UDim2.new(0, 0, 0, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.3, true, function()
+            MainFrame.Visible = false
+            ToggleBtn.Text = "🌸 Open Menu 🌸"
+        end)
+    else
+        -- Öffnen-Animation
+        MainFrame.Size = UDim2.new(0, 0, 0, 0)
+        MainFrame.Visible = true
+        ToggleBtn.Text = "🌸 Close Menu 🌸"
+        
+        MainFrame:TweenSize(UDim2.new(0, 350, 0, 280), Enum.EasingDirection.Out, Enum.EasingStyle.Back, 0.4, true, function()
+            startSakuraStorm() -- Startet den Blätterregen, sobald die UI offen ist
+        end)
+    end
+end
+
+-- Klick auf den Toggle Button oben
+ToggleBtn.MouseButton1Click:Connect(toggleUI)
+
+-- Hotkey 'P' zum Öffnen/Schließen
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    if input.KeyCode == Enum.KeyCode.P then
+        toggleUI()
+    end
+end)
+
+-- UI ziehbar (Drag) machen für bessere Usability
+local dragging, dragInput, dragStart, startPos
+MainFrame.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = MainFrame.Position
+    end
+end)
+MainFrame.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement then
+        dragInput = input
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if input == dragInput and dragging then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
